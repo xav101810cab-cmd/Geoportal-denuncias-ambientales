@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema Nacional de Áreas Protegidas - Ecuador</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; }
+    
+    #header {
+      background: #2c5f2d;
+      color: white;
+      padding: 15px 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    #header h1 {
+      font-size: 20px;
+      font-weight: normal;
+    }
+    
+    #map { 
+      width: 100%; 
+      height: calc(100vh - 60px); 
+    }
+    
+    .info-panel {
+      position: absolute;
+      top: 80px;
+      right: 20px;
+      background: white;
+      padding: 15px;
+      border-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      max-width: 300px;
+      z-index: 1000;
+    }
+    
+    .info-panel h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      color: #2c5f2d;
+    }
+    
+    .info-panel p {
+      margin: 5px 0;
+      font-size: 14px;
+    }
+    
+    .info-panel strong {
+      color: #333;
+    }
+    
+    .loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      padding: 20px 40px;
+      border-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      z-index: 2000;
+    }
+    
+    .layer-control {
+      position: absolute;
+      top: 80px;
+      left: 20px;
+      background: white;
+      padding: 15px;
+      border-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      z-index: 1000;
+      min-width: 200px;
+    }
+    
+    .layer-control h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      color: #2c5f2d;
+    }
+    
+    .layer-item {
+      margin: 8px 0;
+      display: flex;
+      align-items: center;
+    }
+    
+    .layer-item input {
+      margin-right: 8px;
+      cursor: pointer;
+    }
+    
+    .layer-item label {
+      cursor: pointer;
+      font-size: 14px;
+    }
+    
+    .report-panel {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      z-index: 2000;
+      min-width: 350px;
+      display: none;
+    }
+    
+    .report-panel.active {
+      display: block;
+    }
+    
+    .report-panel h3 {
+      margin: 0 0 15px 0;
+      color: #2c5f2d;
+    }
+    
+    .report-panel input,
+    .report-panel textarea,
+    .report-panel select {
+      width: 100%;
+      padding: 8px;
+      margin: 8px 0;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    
+    .report-panel textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+    
+    .report-panel button {
+      padding: 10px 20px;
+      margin: 5px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    
+    .btn-send {
+      background: #2c5f2d;
+      color: white;
+    }
+    
+    .btn-send:hover {
+      background: #1a4a1f;
+    }
+    
+    .btn-cancel {
+      background: #ccc;
+      color: #333;
+    }
+    
+    .btn-cancel:hover {
+      background: #999;
+    }
+    
+    .report-btn {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      background: #e53e3e;
+      color: white;
+      padding: 15px 25px;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: bold;
+      box-shadow: 0 4px 12px rgba(229, 62, 62, 0.5);
+      z-index: 10000;
+      transition: all 0.3s ease;
+    }
+    
+    .report-btn:hover {
+      background: #c53030;
+      transform: scale(1.05);
+    }
+    
+    .gps-btn {
+      position: fixed;
+      bottom: 100px;
+      right: 30px;
+      background: #3182ce;
+      color: white;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+      box-shadow: 0 4px 12px rgba(49, 130, 206, 0.5);
+      z-index: 10000;
+      transition: all 0.3s ease;
+      display: none;
+    }
+    
+    .gps-btn:hover {
+      background: #2c5282;
+      transform: scale(1.05);
+    }
+    
+    .gps-btn.active {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h1>🌿 Sistema Nacional de Áreas Protegidas del Ecuador (SNAP)</h1>
+  </div>
+  
+  <div id="map"></div>
+  <div class="loading" id="loading">Cargando capas...</div>
+  
+  <div class="layer-control">
+    <h3>🗺️ Capas</h3>
+    <div class="layer-item">
+      <input type="checkbox" id="layer-areas" checked onchange="toggleLayer('areas')">
+      <label for="layer-areas">Áreas Protegidas</label>
+    </div>
+
+    <div class="layer-item">
+      <input type="checkbox" id="layer-vias" checked onchange="toggleLayer('vias')">
+      <label for="layer-vias">Vías</label>
+    </div>
+    <div class="layer-item">
+      <input type="checkbox" id="layer-ciudades" checked onchange="toggleLayer('ciudades')">
+      <label for="layer-ciudades">Ciudades</label>
+    </div>
+    <div class="layer-item">
+      <input type="checkbox" id="layer-usos" checked onchange="toggleLayer('usos')">
+      <label for="layer-usos">Usos de Suelo</label>
+    </div>
+    <div class="layer-item">
+      <input type="checkbox" id="layer-reportes" checked onchange="toggleLayer('reportes')">
+      <label for="layer-reportes">Reportes Ambientales</label>
+    </div>
+  </div>
+  
+  <button class="report-btn" id="reportBtn">🚨 Reportar Problema</button>
+  <button class="gps-btn" id="gpsBtn">📍 Usar mi ubicación GPS</button>
+  
+  <div class="report-panel" id="reportPanel">
+    <h3>📍 Reportar Problema Ambiental</h3>
+    <p style="font-size: 13px; color: #666; margin-bottom: 10px;">
+      <strong>Ubicación:</strong> <span id="reportLocation">Haz clic en el mapa</span>
+    </p>
+    <input type="text" id="reportName" placeholder="Tu nombre" required>
+    <select id="reportType" required>
+      <option value="">Selecciona tipo de problema</option>
+      <option value="Deforestación">Deforestación</option>
+      <option value="Contaminación de agua">Contaminación de agua</option>
+      <option value="Incendio forestal">Incendio forestal</option>
+      <option value="Basura/Vertedero ilegal">Basura/Vertedero ilegal</option>
+      <option value="Caza ilegal">Caza ilegal</option>
+      <option value="Tala ilegal">Tala ilegal</option>
+      <option value="Otro">Otro</option>
+    </select>
+    <textarea id="reportDescription" placeholder="Describe el problema..." required></textarea>
+    <div>
+      <button class="btn-send" onclick="sendReport()">Enviar Reporte</button>
+      <button class="btn-cancel" onclick="cancelReport()">Cancelar</button>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://wcbfiqxdiuhfupkutmdn.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjYmZpcXhkaXVoZnVwa3V0bWRuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg2NDkzMjEsImV4cCI6MjA4NDIyNTMyMX0.iVdEbrAMFKYfeFVmlVyUXS82c1azyQ0wx_3e2pi96vc';
+    
+    let reportMode = false;
+    let reportMarker = null;
+    let reportCoords = null;
+    let reportProvince = null;
+
+    // Inicializar mapa centrado en Ecuador
+    const map = L.map('map').setView([-1.5, -78.5], 7);
+
+    // Capa base
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    let infoPanel = null;
+    
+    // Grupos de capas para control de visibilidad
+    const layerGroups = {
+      areas: L.layerGroup().addTo(map),
+      vias: L.layerGroup().addTo(map),
+      ciudades: L.layerGroup().addTo(map),
+      usos: L.layerGroup().addTo(map),
+      reportes: L.layerGroup().addTo(map)
+    };
+    
+    // Función para activar/desactivar capas
+    function toggleLayer(layerName) {
+      const checkbox = document.getElementById(`layer-${layerName}`);
+      if (checkbox.checked) {
+        map.addLayer(layerGroups[layerName]);
+      } else {
+        map.removeLayer(layerGroups[layerName]);
+      }
+    }
+
+    // Cargar áreas protegidas desde Supabase
+    async function loadProtectedAreas() {
+      try {
+        console.log('Iniciando carga de áreas protegidas...');
+        const response = await fetch(
+          `${SUPABASE_URL}/rest/v1/areas_protegidas_ecuador?select=*`,
+          {
+            headers: {
+              'apikey': SUPABASE_KEY,
+              'Authorization': `Bearer ${SUPABASE_KEY}`
+            }
+          }
+        );
+
+        if (!response.ok) {
+          console.error('Error en respuesta:', response.status);
+          throw new Error('Error al cargar áreas protegidas');
+        }
+        
+        const data = await response.json();
+        console.log(`Áreas protegidas recibidas: ${data.length}`);
+
+        let cargadas = 0;
+        let errores = 0;
+
+        // Convertir y agregar cada área protegida al mapa
+        data.forEach((area, index) => {
+          if (area.geom) {
+            try {
+              const geojson = typeof area.geom === 'string' ? JSON.parse(area.geom) : area.geom;
+              
+              const layer = L.geoJSON(geojson, {
+                style: {
+                  color: '#2c5f2d',
+                  weight: 2,
+                  fillColor: '#4a9d4f',
+                  fillOpacity: 0.4
+                }
+              });
+              
+              layerGroups.areas.addLayer(layer);
+              cargadas++;
+
+              // Evento click para mostrar información
+              layer.on('click', function(e) {
+                L.DomEvent.stopPropagation(e);
+                showAreaInfo(area);
+              });
+
+              // Tooltip con nombre
+              if (area.nam) {
+                layer.bindTooltip(area.nam, {
+                  permanent: false,
+                  direction: 'top'
+                });
+              }
+            } catch (e) {
+              errores++;
+              console.error(`Error procesando área ${area.id}:`, e.message);
+            }
+          }
+        });
+
+        console.log(`✅ Se cargaron ${cargadas} áreas protegidas exitosamente (${errores} errores)`);
+        document.getElementById('loading').style.display = 'none';
+
+      } catch (error) {
+        console.error('❌ Error al cargar áreas protegidas:', error);
+        document.getElementById('loading').innerHTML = 
+          '<span style="color:red">Error al cargar áreas protegidas</span>';
+      }
+    }
+
+// Cargar vías
+    async function loadRoads() {
+      try {
+        console.log('Iniciando carga de vías...');
+        
+        // Cargar en lotes para evitar límites
+        let allVias = [];
+        let offset = 0;
+        const limit = 1000;
+        let hasMore = true;
+        
+        while (hasMore) {
+          const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/vias_ecuador_1?select=*&limit=${limit}&offset=${offset}`,
+            {
+              headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': `Bearer ${SUPABASE_KEY}`
+              }
+            }
+          );
+
+          if (!response.ok) {
+            console.error('Error en respuesta:', response.status, response.statusText);
+            throw new Error('Error al cargar vías');
+          }
+          
+          const data = await response.json();
+          allVias = allVias.concat(data);
+          
+          console.log(`Cargadas ${allVias.length} vías hasta ahora...`);
+          
+          if (data.length < limit) {
+            hasMore = false;
+          } else {
+            offset += limit;
+          }
+        }
+        
+        console.log('Vías totales recibidas:', allVias.length);
+
+        allVias.forEach((via, index) => {
+          if (via.geom) {
+            try {
+              const geojson = typeof via.geom === 'string' ? JSON.parse(via.geom) : via.geom;
+              
+              const layer = L.geoJSON(geojson, {
+                style: {
+                  color: '#000000',
+                  weight: 1.5,
+                  opacity: 0.6
+                }
+              });
+              
+              layerGroups.vias.addLayer(layer);
+
+              layer.on('click', function(e) {
+                L.DomEvent.stopPropagation(e);
+                L.popup()
+                  .setLatLng(e.latlng)
+                  .setContent(`<strong>Vía ID:</strong> ${via.vias_id || 'Sin ID'}`)
+                  .openOn(map);
+              });
+            } catch (e) {
+              console.error('Error procesando vía:', index, e);
+            }
+          }
+        });
+
+        console.log(`Se cargaron ${allVias.length} vías exitosamente`);
+      } catch (error) {
+        console.error('Error al cargar vías:', error);
+      }
+    }
+
+    // Cargar ciudades
+    async function loadCities() {
+      try {
+        const response = await fetch(
+          `${SUPABASE_URL}/rest/v1/ciudades_ecuador?select=*`,
+          {
+            headers: {
+              'apikey': SUPABASE_KEY,
+              'Authorization': `Bearer ${SUPABASE_KEY}`
+            }
+          }
+        );
+
+        if (!response.ok) throw new Error('Error al cargar ciudades');
+        const data = await response.json();
+
+        data.forEach(ciudad => {
+          if (ciudad.geom) {
+            const geojson = typeof ciudad.geom === 'string' ? JSON.parse(ciudad.geom) : ciudad.geom;
+            
+            const layer = L.geoJSON(geojson, {
+              style: {
+                color: '#FFD700',
+                weight: 2,
+                fillColor: '#FFFF00',
+                fillOpacity: 0.3
+              }
+            });
+            
+            layerGroups.ciudades.addLayer(layer);
+
+            layer.on('click', function(e) {
+              L.DomEvent.stopPropagation(e);
+              L.popup()
+                .setLatLng(e.latlng)
+                .setContent(`<strong>Ciudad:</strong> ${ciudad.CIUDAD || 'Sin nombre'}`)
+                .openOn(map);
+            });
+
+            if (ciudad.CIUDAD) {
+              layer.bindTooltip(ciudad.CIUDAD, {
+                permanent: false,
+                direction: 'top'
+              });
+            }
+          }
+        });
+
+        console.log(`Se cargaron ${data.length} ciudades`);
+      } catch (error) {
+        console.error('Error al cargar ciudades:', error);
+      }
+    }
+
+    // Cargar usos de suelo
+    async function loadUsosSuelo() {
+      try {
+        console.log('Iniciando carga de usos de suelo...');
+        
+        // Cargar en lotes
+        let allUsos = [];
+        let offset = 0;
+        const limit = 1000;
+        let hasMore = true;
+        
+        while (hasMore) {
+          const response = await fetch(
+            `${SUPABASE_URL}/rest/v1/usos_suelo?select=*&limit=${limit}&offset=${offset}`,
+            {
+              headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': `Bearer ${SUPABASE_KEY}`
+              }
+            }
+          );
+
+          if (!response.ok) {
+            console.error('Error en respuesta:', response.status, response.statusText);
+            throw new Error('Error al cargar usos de suelo');
+          }
+          
+          const data = await response.json();
+          allUsos = allUsos.concat(data);
+          
+          console.log(`Cargados ${allUsos.length} usos de suelo hasta ahora...`);
+          
+          if (data.length < limit) {
+            hasMore = false;
+          } else {
+            offset += limit;
+          }
+        }
+        
+        console.log('Usos de suelo totales recibidos:', allUsos.length);
+
+        allUsos.forEach((uso, index) => {
+          if (uso.geom) {
+            try {
+              const geojson = typeof uso.geom === 'string' ? JSON.parse(uso.geom) : uso.geom;
+              
+              const layer = L.geoJSON(geojson, {
+                style: {
+                  color: '#8B4513',
+                  weight: 1,
+                  fillColor: '#D2691E',
+                  fillOpacity: 0.4
+                }
+              });
+              
+              layerGroups.usos.addLayer(layer);
+
+              layer.on('click', function(e) {
+                L.DomEvent.stopPropagation(e);
+                L.popup()
+                  .setLatLng(e.latlng)
+                  .setContent(`<strong>Uso de Suelo:</strong> ${uso.tema || 'Sin información'}`)
+                  .openOn(map);
+              });
+
+              if (uso.tema) {
+                layer.bindTooltip(uso.tema, {
+                  permanent: false,
+                  direction: 'top'
+                });
+              }
+            } catch (e) {
+              console.error('Error procesando uso de suelo:', index, e);
+            }
+          }
+        });
+
+        console.log(`Se cargaron ${allUsos.length} usos de suelo exitosamente`);
+        document.getElementById('loading').style.display = 'none';
+      } catch (error) {
+        console.error('Error al cargar usos de suelo:', error);
+        document.getElementById('loading').style.display = 'none';
+      }
+    }
+
+    // Mostrar información del área seleccionada
+    function showAreaInfo(area) {
+      if (infoPanel) {
+        infoPanel.remove();
+      }
+
+      infoPanel = L.control({position: 'topright'});
+      
+      infoPanel.onAdd = function() {
+        const div = L.DomUtil.create('div', 'info-panel');
+        div.innerHTML = `
+          <h3>${area.nam || 'Sin nombre'}</h3>
+          <p><strong>Categoría:</strong> ${area.csnap || 'N/A'}</p>
+          <p><strong>Área (ha):</strong> ${area.are ? parseFloat(area.are).toLocaleString() : 'N/A'}</p>
+          <p><strong>Región:</strong> ${area.ror || 'N/A'}</p>
+          <p><strong>Provincia:</strong> ${area.map || 'N/A'}</p>
+          ${area.txt ? `<p><strong>Descripción:</strong> ${area.txt}</p>` : ''}
+        `;
+        return div;
+      };
+      
+      infoPanel.addTo(map);
+    }
+
+    // Consultar provincia por coordenadas
+    async function getProvince(lat, lng) {
+      try {
+        // Cargar todas las provincias y hacer la intersección en el cliente
+        const response = await fetch(
+          `${SUPABASE_URL}/rest/v1/provincias_ecuador?select=PRO_DESCRI,geom`,
+          {
+            headers: {
+              'apikey': SUPABASE_KEY,
+              'Authorization': `Bearer ${SUPABASE_KEY}`
+            }
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error(`Error: ${response.status}`);
+        }
+        
+        const provinces = await response.json();
+        
+        // Verificar intersección con cada provincia
+        for (const province of provinces) {
+          if (province.geom) {
+            const geojson = typeof province.geom === 'string' ? JSON.parse(province.geom) : province.geom;
+            
+            // Verificar si el punto está dentro del polígono
+            if (isPointInPolygon([lng, lat], geojson)) {
+              return province.PRO_DESCRI;
+            }
+          }
+        }
+        
+        return null;
+        
+      } catch (error) {
+        console.error('Error al consultar provincia:', error);
+        return null;
+      }
+    }
+    
+    // Función para verificar si un punto está dentro de un polígono (algoritmo ray casting)
+    function isPointInPolygon(point, geojson) {
+      const [x, y] = point;
+      
+      // Manejar MultiPolygon
+      const coordinates = geojson.type === 'MultiPolygon' 
+        ? geojson.coordinates 
+        : [geojson.coordinates];
+      
+      for (const polygon of coordinates) {
+        for (const ring of polygon) {
+          let inside = false;
+          for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const xi = ring[i][0], yi = ring[i][1];
+            const xj = ring[j][0], yj = ring[j][1];
+            
+            const intersect = ((yi > y) !== (yj > y))
+              && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+            if (intersect) inside = !inside;
+          }
+          if (inside) return true;
+        }
+      }
+      return false;
+    }
+
+    // Evento click en el mapa
+    map.on('click', async function(e) {
+      if (reportMode) {
+        // Modo reporte: colocar marcador
+        if (reportMarker) {
+          map.removeLayer(reportMarker);
+        }
+        
+        reportCoords = e.latlng;
+        reportMarker = L.marker([e.latlng.lat, e.latlng.lng], {
+          icon: L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+            iconSize: [25, 41],
+            iconAnchor: [12, 41],
+            popupAnchor: [1, -34],
+            shadowSize: [41, 41]
+          })
+        }).addTo(map);
+        
+        // Obtener provincia
+        reportProvince = await getProvince(e.latlng.lat, e.latlng.lng);
+        
+        // Mostrar coordenadas y provincia en el formulario
+        document.getElementById('reportLocation').textContent = 
+          `Lat: ${e.latlng.lat.toFixed(5)}, Lon: ${e.latlng.lng.toFixed(5)}${reportProvince ? ' - ' + reportProvince : ''}`;
+        
+        document.getElementById('reportPanel').classList.add('active');
+      } else {
+        // Modo normal: mostrar provincia
+        const { lat, lng } = e.latlng;
+        
+        const loadingMarker = L.popup()
+          .setLatLng(e.latlng)
+          .setContent('🔍 Consultando ubicación...')
+          .openOn(map);
+
+        const province = await getProvince(lat, lng);
+        
+        if (province) {
+          L.popup()
+            .setLatLng(e.latlng)
+            .setContent(`<strong>Provincia:</strong> ${province}`)
+            .openOn(map);
+        } else {
+          L.popup()
+            .setLatLng(e.latlng)
+            .setContent('No se encontró información de provincia')
+            .openOn(map);
+        }
+      }
+    });
+
+    // Cargar datos al iniciar
+    loadProtectedAreas();
+    loadRoads();
+    loadCities();
+    loadUsosSuelo();
+    loadReportes();
+    
+    // Verificar y agregar evento click al botón de reporte
+    window.addEventListener('load', function() {
+      const reportBtn = document.getElementById('reportBtn');
+      const gpsBtn = document.getElementById('gpsBtn');
+      
+      if (reportBtn) {
+        console.log('Botón de reporte encontrado');
+        reportBtn.addEventListener('click', enableReportMode);
+        // Asegurar que el botón sea visible
+        reportBtn.style.display = 'block';
+        reportBtn.style.visibility = 'visible';
+      } else {
+        console.error('Botón de reporte NO encontrado');
+      }
+      
+      if (gpsBtn) {
+        console.log('Botón GPS encontrado');
+        gpsBtn.addEventListener('click', useGPSLocation);
+      } else {
+        console.error('Botón GPS NO encontrado');
+      }
+    });
+    
+    // Cargar reportes ambientales
+    async function loadReportes() {
+      try {
+        console.log('Iniciando carga de reportes ambientales...');
+        
+        const response = await fetch(
+          `${SUPABASE_URL}/rest/v1/reportes_ambientales?select=*&order=fecha_reporte.desc`,
+          {
+            headers: {
+              'apikey': SUPABASE_KEY,
+              'Authorization': `Bearer ${SUPABASE_KEY}`
+            }
+          }
+        );
+
+        if (!response.ok) throw new Error('Error al cargar reportes');
+        const data = await response.json();
+        
+        // Limpiar capa anterior
+        layerGroups.reportes.clearLayers();
+
+        data.forEach(reporte => {
+          if (reporte.geom) {
+            try {
+              const geojson = typeof reporte.geom === 'string' ? JSON.parse(reporte.geom) : reporte.geom;
+              
+              // Crear marcador rojo para reportes
+              const marker = L.geoJSON(geojson, {
+                pointToLayer: function(feature, latlng) {
+                  return L.marker(latlng, {
+                    icon: L.icon({
+                      iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+                      shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                      iconSize: [25, 41],
+                      iconAnchor: [12, 41],
+                      popupAnchor: [1, -34],
+                      shadowSize: [41, 41]
+                    })
+                  });
+                }
+              });
+              
+              layerGroups.reportes.addLayer(marker);
+
+              marker.on('click', function(e) {
+                L.DomEvent.stopPropagation(e);
+                const fechaFormateada = new Date(reporte.fecha_reporte).toLocaleString('es-EC');
+                L.popup()
+                  .setLatLng(e.latlng)
+                  .setContent(`
+                    <div style="min-width: 200px;">
+                      <strong style="color: #e53e3e;">🚨 Reporte Ambiental #${reporte.id}</strong><br>
+                      <strong>Tipo:</strong> ${reporte.tipo_problema}<br>
+                      <strong>Reportado por:</strong> ${reporte.nombre}<br>
+                      <strong>Provincia:</strong> ${reporte.provincia || 'No determinada'}<br>
+                      <strong>Fecha:</strong> ${fechaFormateada}<br>
+                      <strong>Descripción:</strong><br>${reporte.comentario}<br>
+                      <strong>Ubicación:</strong> ${reporte.latitud.toFixed(5)}, ${reporte.longitud.toFixed(5)}
+                    </div>
+                  `)
+                  .openOn(map);
+              });
+
+              marker.bindTooltip(`${reporte.tipo_problema} - ${reporte.nombre}`, {
+                permanent: false,
+                direction: 'top'
+              });
+            } catch (e) {
+              console.error('Error procesando reporte:', reporte.id, e);
+            }
+          }
+        });
+
+        console.log(`Se cargaron ${data.length} reportes ambientales`);
+      } catch (error) {
+        console.error('Error al cargar reportes:', error);
+      }
+    }
+    
+    // Funciones para el sistema de reportes
+    function enableReportMode() {
+      reportMode = true;
+      const btn = document.getElementById('reportBtn');
+      const gpsBtn = document.getElementById('gpsBtn');
+      btn.style.background = '#38a169';
+      btn.textContent = '📍 Haz clic en el mapa';
+      gpsBtn.classList.add('active');
+      map.getContainer().style.cursor = 'crosshair';
+      
+      // Cerrar cualquier popup abierto
+      map.closePopup();
+    }
+    
+    function cancelReport() {
+      reportMode = false;
+      const btn = document.getElementById('reportBtn');
+      const gpsBtn = document.getElementById('gpsBtn');
+      btn.style.background = '#e53e3e';
+      btn.textContent = '🚨 Reportar Problema';
+      gpsBtn.classList.remove('active');
+      map.getContainer().style.cursor = '';
+      document.getElementById('reportPanel').classList.remove('active');
+      
+      if (reportMarker) {
+        map.removeLayer(reportMarker);
+        reportMarker = null;
+      }
+      
+      reportCoords = null;
+      reportProvince = null;
+      
+      // Limpiar formulario
+      document.getElementById('reportName').value = '';
+      document.getElementById('reportType').value = '';
+      document.getElementById('reportDescription').value = '';
+      document.getElementById('reportLocation').textContent = 'Haz clic en el mapa';
+    }
+    
+    // Usar ubicación GPS del navegador
+    async function useGPSLocation() {
+      if (!reportMode) {
+        alert('Primero activa el modo de reporte');
+        return;
+      }
+      
+      if (!navigator.geolocation) {
+        alert('Tu navegador no soporta geolocalización');
+        return;
+      }
+      
+      const gpsBtn = document.getElementById('gpsBtn');
+      gpsBtn.textContent = '📡 Obteniendo ubicación...';
+      gpsBtn.disabled = true;
+      
+      navigator.geolocation.getCurrentPosition(
+        async function(position) {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          
+          // Remover marcador anterior
+          if (reportMarker) {
+            map.removeLayer(reportMarker);
+          }
+          
+          // Crear marcador en la ubicación GPS
+          reportCoords = { lat, lng };
+          reportMarker = L.marker([lat, lng], {
+            icon: L.icon({
+              iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
+              shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+              iconSize: [25, 41],
+              iconAnchor: [12, 41],
+              popupAnchor: [1, -34],
+              shadowSize: [41, 41]
+            })
+          }).addTo(map);
+          
+          // Centrar mapa en la ubicación
+          map.setView([lat, lng], 15);
+          
+          // Obtener provincia
+          reportProvince = await getProvince(lat, lng);
+          
+          // Mostrar coordenadas y provincia
+          document.getElementById('reportLocation').textContent = 
+            `Lat: ${lat.toFixed(5)}, Lon: ${lng.toFixed(5)}${reportProvince ? ' - ' + reportProvince : ''}`;
+          
+          document.getElementById('reportPanel').classList.add('active');
+          
+          gpsBtn.textContent = '📍 Usar mi ubicación GPS';
+          gpsBtn.disabled = false;
+        },
+        function(error) {
+          let errorMsg = 'Error al obtener ubicación';
+          if (error.code === 1) errorMsg = 'Permiso denegado para acceder a la ubicación';
+          if (error.code === 2) errorMsg = 'Ubicación no disponible';
+          if (error.code === 3) errorMsg = 'Tiempo de espera agotado';
+          
+          alert(errorMsg);
+          gpsBtn.textContent = '📍 Usar mi ubicación GPS';
+          gpsBtn.disabled = false;
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0
+        }
+      );
+    }
+    
+    async function sendReport() {
+      const name = document.getElementById('reportName').value.trim();
+      const type = document.getElementById('reportType').value;
+      const description = document.getElementById('reportDescription').value.trim();
+      
+      if (!name || !type || !description) {
+        alert('Por favor completa todos los campos');
+        return;
+      }
+      
+      if (!reportCoords) {
+        alert('Por favor selecciona una ubicación en el mapa');
+        return;
+      }
+      
+      try {
+        // Guardar en la base de datos
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/reportes_ambientales`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify({
+            nombre: name,
+            tipo_problema: type,
+            comentario: description,
+            longitud: reportCoords.lng,
+            latitud: reportCoords.lat
+          })
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          alert(`✅ Reporte enviado exitosamente.\n\nID: ${data[0].id}\nProvincia: ${data[0].provincia || 'No determinada'}\n\nGracias por tu colaboración.`);
+          
+          // Recargar la capa de reportes
+          loadReportes();
+          cancelReport();
+        } else {
+          const error = await response.text();
+          throw new Error(error);
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        alert('❌ Error al enviar el reporte. Por favor intenta nuevamente.');
+      }
+    }
+  </script>
+</body>
+</html>
